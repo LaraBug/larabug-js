@@ -118,6 +118,43 @@ export interface LaraBugOptions {
    * effect outside a browser.
    */
   retryBuffer?: boolean | RetryBufferOptions;
+
+  /**
+   * Browser telemetry: page loads, client side navigations (Inertia, SPA
+   * routers), the fetch and XHR calls each one made, and Core Web Vitals,
+   * sent in batches. Off by default. Needs an `ingest_key`, which is the only
+   * credential that may travel in a url. `true` turns it on with the
+   * defaults below.
+   *
+   * Calls to the page's own origin carry a W3C `traceparent` header, which the
+   * PHP SDK (4.0 and later) reads to link the request it served to the page
+   * view that made it.
+   */
+  telemetry?: boolean | TelemetryOptions;
+}
+
+/** Browser telemetry settings. See `LaraBugOptions.telemetry`. */
+export interface TelemetryOptions {
+  /** Defaults to true when an object is given. */
+  enabled?: boolean;
+
+  /** Share of page loads that are recorded, with their navigations. Defaults to 0.1. */
+  sampleRate?: number;
+
+  /**
+   * Other origins a `traceparent` may be sent to, besides the page's own. A
+   * string matches the start of the absolute url; a RegExp is tested as given.
+   * Sending the header to an API you do not run tells it your trace ids and,
+   * cross origin, makes every call a preflighted one, so nothing is added
+   * unless it is listed here. The API must allow the header in CORS.
+   */
+  propagateTo?: Array<string | RegExp>;
+
+  /** Most calls kept per page view; the counters stay true past it. Defaults to 50. */
+  maxCallsPerView?: number;
+
+  /** Page views held before a batch is sent without waiting for the page to hide. Defaults to 10. */
+  maxViewsPerBatch?: number;
 }
 
 /** Bounds of the browser's retry buffer. Past any of them the oldest reports go first. */

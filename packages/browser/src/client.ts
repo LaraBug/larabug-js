@@ -4,8 +4,10 @@ import {
   RequestInfo,
   DataFilter,
   RetryBufferOptions,
+  TelemetryOptions,
 } from '@larabug/core';
 import { RetryBuffer } from './retry-buffer';
+import { PageViewTracker } from './telemetry';
 
 /**
  * Browser-specific LaraBug client with automatic instrumentation
@@ -13,6 +15,7 @@ import { RetryBuffer } from './retry-buffer';
 export class BrowserClient extends BaseLaraBugClient {
   private installed = false;
   private breadcrumbFilter: DataFilter;
+  private telemetry: PageViewTracker | null = null;
 
   /** Cannot throw, for any input. See BaseLaraBugClient. */
   constructor(options: LaraBugOptions = {}) {
@@ -63,6 +66,7 @@ export class BrowserClient extends BaseLaraBugClient {
     this.safely('XMLHttpRequest', () => this.instrumentXHR());
     this.safely('navigation', () => this.captureNavigation());
     this.safely('the retry buffer', () => this.installRetryBuffer());
+    this.safely('telemetry', () => this.installTelemetry());
 
     this.installed = true;
   }
@@ -76,6 +80,39 @@ export class BrowserClient extends BaseLaraBugClient {
         console.warn(`[LaraBug] Could not instrument ${step}.`, error);
       }
     }
+  }
+
+  /** Page views and their calls, when the telemetry option asks for them and this page load is sampled. */
+  private installTelemetry(): void {
+    const { telemetry, endpoint, ingest_key, environment, release } = this.getOptions();
+    const options = telemetry as Required<TelemetryOptions>;
+
+    if (!options.enabled) {
+      return;
+    }
+
+    const tracker = new PageViewTracker({
+      endpoint: endpoint as string,
+      ingestKey: ingest_key as string,
+      environment: environment as string,
+      release: release as string,
+      options: { ...options },
+      sdkIdentity: () => this.sdkIdentity(),
+    });
+
+    if (tracker.start()) {
+      this.telemetry = tracker;
+    }
+  }
+
+  /** A client side visit is starting; see PageViewTracker.startNavigation. */
+  startNavigation(path?: string, route?: string): void {
+    this.telemetry?.startNavigation(path, route);
+  }
+
+  /** Names the page being viewed, such as an Inertia component. */
+  setPageRoute(route: string): void {
+    this.telemetry?.setRoute(route);
   }
 
   /**

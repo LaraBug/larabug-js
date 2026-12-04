@@ -8,6 +8,7 @@ import {
   RequestInfo,
   TransportOptions,
   RetryBufferOptions,
+  TelemetryOptions,
 } from './types';
 import { DataFilter } from './data-filter';
 import { RateLimiter, RetryDecision } from './rate-limiter';
@@ -212,6 +213,7 @@ export class BaseLaraBugClient implements LaraBugClient {
 
     const transport = asObject<TransportOptions>(given.transport, {});
     const retryBuffer = asObject<RetryBufferOptions>(given.retryBuffer, {});
+    const telemetry = asObject<TelemetryOptions>(given.telemetry, {});
 
     return {
       login_key,
@@ -245,6 +247,13 @@ export class BaseLaraBugClient implements LaraBugClient {
         maxReports: asNumber(retryBuffer.maxReports, 50),
         maxBytes: asNumber(retryBuffer.maxBytes, 500_000),
         maxAgeMs: asNumber(retryBuffer.maxAgeMs, 24 * 60 * 60 * 1000),
+      },
+      telemetry: {
+        enabled: given.telemetry === true || (typeof given.telemetry === 'object' && given.telemetry !== null && telemetry.enabled !== false),
+        sampleRate: Math.min(1, Math.max(0, asNumber(telemetry.sampleRate, 0.1))),
+        propagateTo: asPatternList(telemetry.propagateTo),
+        maxCallsPerView: asNumber(telemetry.maxCallsPerView, 50),
+        maxViewsPerBatch: asNumber(telemetry.maxViewsPerBatch, 10),
       },
     };
   }
@@ -428,6 +437,11 @@ export class BaseLaraBugClient implements LaraBugClient {
    * @larabug/vue, /react and /inertia when they set up the client; the last
    * call wins.
    */
+  /** The `X-LaraBug-Sdk` value, for a transport that cannot send headers and puts it in the body. */
+  sdkIdentity(): string {
+    return sdkHeaderValue(undefined, this.framework);
+  }
+
   setFramework(name: string, version?: string | null): void {
     this.framework = sdkToken(name, version) || null;
   }
