@@ -122,6 +122,28 @@ export function createInertiaLaraBugPlugin(options: InertiaLaraBugOptions = {}) 
         });
       }
 
+      // Telemetry, when the client records it. A visit's page view starts on
+      // the router's `start`, before the visit's request, so that request
+      // carries the new view's trace rather than the old one's. A prefetch
+      // is not a visit anybody saw.
+      on('start', ({ visit }) => {
+        if (visit?.prefetch) {
+          return;
+        }
+
+        try {
+          client.startNavigation(new URL(String(visit?.url ?? ''), window.location.href).pathname);
+        } catch {
+          // A visit with no usable url. Left on the current view.
+        }
+      });
+
+      on('navigate', ({ page }) => {
+        if (page?.component) {
+          client.setPageRoute(String(page.component));
+        }
+      });
+
       // Track navigation start
       if (trackNavigations) {
         on('start', ({ visit }) => {

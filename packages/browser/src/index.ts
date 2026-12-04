@@ -2,6 +2,7 @@ import { BrowserClient } from './client';
 import { LaraBugOptions } from '@larabug/core';
 
 export { BrowserClient } from './client';
+export { PageViewTracker } from './telemetry';
 export * from '@larabug/core';
 
 let globalClient: BrowserClient | null = null;
