@@ -142,3 +142,21 @@ it('stops for the tab when the server says the allowance is used up', async () =
   expect(tracedCalls()).toBe(0);
   expect(sentBatches()).toEqual([]);
 });
+
+it('keeps a call on the view it started in when the page navigates before it ends', async () => {
+  let answer: (value: unknown) => void = () => undefined;
+  fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  startTelemetry();
+
+  const pending = window.fetch('/api/slow');
+  window.history.pushState({}, '', '/orders/7');
+  answer({ status: 200, ok: true, headers: { get: () => null } });
+  await pending;
+
+  window.dispatchEvent(new Event('pagehide'));
+
+  const [load, navigation] = sentBatches().pop().body.page_views;
+
+  expect(load.calls.map((call: any) => call.url)).toEqual(['/api/slow']);
+  expect(navigation.calls).toEqual([]);
+});

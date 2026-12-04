@@ -60,6 +60,13 @@ export interface PageViewRecord {
   calls: PageViewCall[];
 }
 
+interface TrackedCall {
+  view: OpenView;
+  url: URL;
+  header: string | null;
+  startedAt: number;
+}
+
 interface OpenView {
   record: PageViewRecord;
   traceHex: string;
@@ -470,8 +477,10 @@ export class PageViewTracker {
    * Decides whether a call is tracked and traced, and returns the header to
    * add, or null. Calls to LaraBug itself are neither.
    */
-  private begin(rawUrl: string): { url: URL; header: string | null; startedAt: number } | null {
-    if (!this.current) {
+  private begin(rawUrl: string): TrackedCall | null {
+    const view = this.current;
+
+    if (!view) {
       return null;
     }
 
@@ -487,18 +496,19 @@ export class PageViewTracker {
     }
 
     const header = shouldPropagate(url, this.pageOrigin, this.settings.options.propagateTo)
-      ? traceparent(this.current.traceHex)
+      ? traceparent(view.traceHex)
       : null;
 
-    return { url, header, startedAt: performance.now() };
+    return { view, url, header, startedAt: performance.now() };
   }
 
-  private end(call: { url: URL; header: string | null; startedAt: number }, method: string, status: number, failed: boolean): void {
-    const view = this.current;
-
-    if (!view) {
-      return;
-    }
+  /**
+   * Recorded on the view the call started in, which is the trace it carried.
+   * The view may be closed by now: a page's own `loadend` handler can navigate
+   * before this listener runs, and the call still belongs to the page it left.
+   */
+  private end(call: TrackedCall, method: string, status: number, failed: boolean): void {
+    const view = call.view;
 
     const endedAt = performance.now();
     view.lastActivityAt = Math.max(view.lastActivityAt, endedAt);
